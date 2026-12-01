@@ -1,0 +1,12 @@
+#include "test_main.h"
+
+int g_failures = 0;
+
+int main()
+{
+    TestMemory();
+    TestMinHook();
+
+    std::printf("%d failure(s)\n", g_failures);
+    return g_failures ? 1 : 0;
+}
