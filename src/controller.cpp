@@ -16,9 +16,21 @@ namespace
     }
 }
 
-TurnSignalController::TurnSignalController(int blink_interval_ms)
-    : blink_interval_ms_(blink_interval_ms)
+TurnSignalController::TurnSignalController(int blink_interval_ms, int hazard_window_ms)
+    : blink_interval_ms_(blink_interval_ms), hazard_window_ms_(hazard_window_ms)
 {
+}
+
+void TurnSignalController::ToggleHazard(LampSink& sink)
+{
+    manual_hazard_ = !manual_hazard_;
+    sink.SetHazard(manual_hazard_);
+    if (manual_hazard_)
+    {
+        sink.SetIndicator(false);
+        ClearBlinker(current_blinker_, blinkers_active_, blink_state_, blink_timer_,
+                     should_stop_blinking_, final_blink_timer_, pending_blinker_);
+    }
 }
 
 void TurnSignalController::Update(bool player_driving, float dt_ms, bool left_tap, bool right_tap,
@@ -31,48 +43,61 @@ void TurnSignalController::Update(bool player_driving, float dt_ms, bool left_ta
         return;
     }
 
+    side_tap_age_ms_ += dt_ms;
+    if (side_tap_age_ms_ > 1000000.0f)
+        side_tap_age_ms_ = 1000000.0f;
+
     if (left_tap && right_tap)
     {
-        manual_hazard_ = !manual_hazard_;
-        sink.SetHazard(manual_hazard_);
-        if (manual_hazard_)
-        {
-            sink.SetIndicator(false);
-            ClearBlinker(current_blinker_, blinkers_active_, blink_state_, blink_timer_,
-                         should_stop_blinking_, final_blink_timer_, pending_blinker_);
-        }
+        ToggleHazard(sink);
+        last_side_tap_ = 0;
+        side_tap_age_ms_ = 1000000.0f;
     }
     else if (left_tap || right_tap)
     {
         const int side = left_tap ? 1 : 2;
+        const bool hazard_combo = last_side_tap_ != 0 && last_side_tap_ != side &&
+                                  side_tap_age_ms_ <= static_cast<float>(hazard_window_ms_);
 
-        if (manual_hazard_)
+        if (hazard_combo)
         {
-            manual_hazard_ = false;
-            sink.SetHazard(false);
-        }
-
-        if (current_blinker_ == side && blinkers_active_)
-        {
-            sink.SetIndicator(false);
-            ClearBlinker(current_blinker_, blinkers_active_, blink_state_, blink_timer_,
-                         should_stop_blinking_, final_blink_timer_, pending_blinker_);
-        }
-        else if (current_blinker_ != 0 && blinkers_active_)
-        {
-            // Switching sides: finish the current on/off cycle first.
-            should_stop_blinking_ = true;
-            final_blink_timer_ = 0.0f;
-            pending_blinker_ = side;
+            ToggleHazard(sink);
+            last_side_tap_ = 0;
+            side_tap_age_ms_ = 1000000.0f;
         }
         else
         {
-            current_blinker_ = side;
-            blinkers_active_ = true;
-            blink_timer_ = 0.0f;
-            blink_state_ = true;
-            sink.SetIndicator(true);
-            pending_blinker_ = 0;
+            if (manual_hazard_)
+            {
+                manual_hazard_ = false;
+                sink.SetHazard(false);
+            }
+
+            if (current_blinker_ == side && blinkers_active_)
+            {
+                sink.SetIndicator(false);
+                ClearBlinker(current_blinker_, blinkers_active_, blink_state_, blink_timer_,
+                             should_stop_blinking_, final_blink_timer_, pending_blinker_);
+            }
+            else if (current_blinker_ != 0 && blinkers_active_)
+            {
+                // Switching sides: finish the current on/off cycle first.
+                should_stop_blinking_ = true;
+                final_blink_timer_ = 0.0f;
+                pending_blinker_ = side;
+            }
+            else
+            {
+                current_blinker_ = side;
+                blinkers_active_ = true;
+                blink_timer_ = 0.0f;
+                blink_state_ = true;
+                sink.SetIndicator(true);
+                pending_blinker_ = 0;
+            }
+
+            last_side_tap_ = side;
+            side_tap_age_ms_ = 0.0f;
         }
     }
 
@@ -150,6 +175,8 @@ void TurnSignalController::TurnOff(LampSink& sink)
     ClearBlinker(current_blinker_, blinkers_active_, blink_state_, blink_timer_,
                  should_stop_blinking_, final_blink_timer_, pending_blinker_);
     manual_hazard_ = false;
+    last_side_tap_ = 0;
+    side_tap_age_ms_ = 1000000.0f;
 }
 
 bool TurnSignalController::IsIdle() const

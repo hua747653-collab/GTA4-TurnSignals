@@ -29,30 +29,17 @@ namespace
         if (g_tableSize == nullptr || g_natives == nullptr)
             return nullptr;
 
-        const uint32_t table_size = *g_tableSize;
+        // The size may be zero while the game builds the table; read it before
+        // and after the pointer so a table rebuilt in between is not used.
+        const uint32_t size_before = *g_tableSize;
         uintptr_t* table = *g_natives;
-        if (table_size == 0 || table == nullptr || hash == 0)
+        const uint32_t size_after = *g_tableSize;
+
+        if (size_before == 0 || size_after != size_before || table == nullptr)
             return nullptr;
 
-        uint32_t index = hash % table_size;
-        uintptr_t handler = table[2 * index];
-        if (handler != hash)
-        {
-            uint32_t probe = hash;
-            while (handler != 0)
-            {
-                probe = (probe >> 1) + 1;
-                index = (probe + index) % table_size;
-                handler = table[2 * index];
-                if (handler == hash)
-                    break;
-            }
-        }
-
-        if (handler == 0)
-            return nullptr;
-
-        return reinterpret_cast<NativeHandler>(table[2 * index + 1]);
+        return reinterpret_cast<NativeHandler>(
+            ResolveNative(reinterpret_cast<void**>(table), size_before, hash));
     }
 
     // Native hashes, copied from FusionFix's NativeHashes enum.

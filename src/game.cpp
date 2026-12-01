@@ -9,12 +9,14 @@
 #include "tap_detector.h"
 
 #include <windows.h>
+#include <tlhelp32.h>
 
 #include <climits>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <vector>
 
 extern HMODULE g_module;
 
@@ -119,6 +121,56 @@ namespace
         return process_id == GetCurrentProcessId();
     }
 
+    // Suspends the game's other threads while the call site is rewritten, so
+    // the main thread never fetches a half-written relative displacement.
+    class ThreadSuspender
+    {
+    public:
+        ThreadSuspender()
+        {
+            const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+            if (snapshot == INVALID_HANDLE_VALUE)
+                return;
+
+            THREADENTRY32 entry{};
+            entry.dwSize = sizeof entry;
+            const DWORD process_id = GetCurrentProcessId();
+            const DWORD self = GetCurrentThreadId();
+
+            if (Thread32First(snapshot, &entry))
+            {
+                do
+                {
+                    if (entry.th32OwnerProcessID != process_id || entry.th32ThreadID == self)
+                        continue;
+                    const HANDLE thread =
+                        OpenThread(THREAD_SUSPEND_RESUME, FALSE, entry.th32ThreadID);
+                    if (thread == nullptr)
+                        continue;
+                    if (SuspendThread(thread) == static_cast<DWORD>(-1))
+                    {
+                        CloseHandle(thread);
+                        continue;
+                    }
+                    handles_.push_back(thread);
+                } while (Thread32Next(snapshot, &entry));
+            }
+            CloseHandle(snapshot);
+        }
+
+        ~ThreadSuspender()
+        {
+            for (HANDLE handle : handles_)
+            {
+                ResumeThread(handle);
+                CloseHandle(handle);
+            }
+        }
+
+    private:
+        std::vector<HANDLE> handles_;
+    };
+
     void GameTick()
     {
         void* vehicle = g_findPlayerVehicle != nullptr ? g_findPlayerVehicle(0) : nullptr;
@@ -211,7 +263,10 @@ namespace
             return false;
 
         const int32_t new_rel = static_cast<int32_t>(delta);
-        std::memcpy(call_site + 1, &new_rel, sizeof new_rel);
+        {
+            ThreadSuspender suspender;
+            std::memcpy(call_site + 1, &new_rel, sizeof new_rel);
+        }
 
         VirtualProtect(call_site, 5, old_protect, &old_protect);
         FlushInstructionCache(GetCurrentProcess(), call_site, 5);
@@ -227,12 +282,22 @@ namespace
         DWORD old_protect = 0;
         if (VirtualProtect(g_gameProcessCallSite, 5, PAGE_EXECUTE_READWRITE, &old_protect))
         {
-            std::memcpy(g_gameProcessCallSite + 1, &g_gameProcessOriginalRel,
-                        sizeof g_gameProcessOriginalRel);
+            {
+                ThreadSuspender suspender;
+                std::memcpy(g_gameProcessCallSite + 1, &g_gameProcessOriginalRel,
+                            sizeof g_gameProcessOriginalRel);
+            }
             VirtualProtect(g_gameProcessCallSite, 5, old_protect, &old_protect);
             FlushInstructionCache(GetCurrentProcess(), g_gameProcessCallSite, 5);
         }
         g_gameProcessCallSite = nullptr;
+    }
+
+    void CleanupHooks()
+    {
+        RestoreGameProcessCall();
+        HookUninit();
+        g_hooksInstalled = false;
     }
 
     std::wstring SettingsPath()
@@ -259,12 +324,14 @@ namespace
             Log("MinHook initialize failed; plugin disabled");
             return;
         }
+        g_hooksInstalled = true;
 
         uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
         const size_t size = ModuleSize(base);
         if (size == 0)
         {
             Log("Could not determine GTAIV.exe image size; plugin disabled");
+            CleanupHooks();
             return;
         }
 
@@ -302,11 +369,13 @@ namespace
                 "findVeh=%p findPed=%p); plugin disabled",
                 light_function, game_process_call, native_table_size, native_table,
                 find_player_vehicle, find_player_ped);
+            CleanupHooks();
             return;
         }
 
         g_settings = LoadSettings(SettingsPath().c_str());
-        g_controller = TurnSignalController(g_settings.blink_interval_ms);
+        g_controller =
+            TurnSignalController(g_settings.blink_interval_ms, g_settings.tap_threshold_ms);
 
         const uint32_t table_size_address = *reinterpret_cast<const uint32_t*>(native_table_size + 2);
         const uint32_t natives_address = *reinterpret_cast<const uint32_t*>(native_table + 2);
@@ -321,16 +390,16 @@ namespace
                                  reinterpret_cast<void**>(&g_lightOriginal)))
         {
             Log("Failed to hook the vehicle light function; plugin disabled");
+            CleanupHooks();
             return;
         }
 
         if (!PatchGameProcessCall(const_cast<uint8_t*>(game_process_call)))
         {
             Log("Failed to patch the CGame::Process call site; plugin disabled");
+            CleanupHooks();
             return;
         }
-
-        g_hooksInstalled = true;
         Log("Ready: blink=%dms tap=%dms keys=%02X/%02X gamepad=%d",
             g_settings.blink_interval_ms, g_settings.tap_threshold_ms, g_settings.left_key,
             g_settings.right_key, g_settings.enable_gamepad ? 1 : 0);
@@ -355,7 +424,5 @@ void ShutdownGame()
 {
     if (!g_hooksInstalled)
         return;
-    RestoreGameProcessCall();
-    HookUninit();
-    g_hooksInstalled = false;
+    CleanupHooks();
 }

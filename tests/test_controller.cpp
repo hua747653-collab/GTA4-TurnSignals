@@ -44,11 +44,10 @@ void TestController()
         FakeSink s;
         TurnSignalController c;
         c.Update(true, 16, true, false, s); // left on
+        c.Update(true, 400, false, false, s); // wait past the hazard window
         c.Update(true, 16, false, true, s); // right tapped -> pending
         CHECK(c.CurrentBlinker() == 1); // still left
-        c.Update(true, 400, false, false, s); // one cycle ends -> left off, still left
-        CHECK(c.CurrentBlinker() == 1);
-        c.Update(true, 400, false, false, s); // stopping done -> pending right activates
+        c.Update(true, 400, false, false, s); // off half is done -> right activates
         CHECK(c.CurrentBlinker() == 2);
         CHECK(s.ind.back() == true);
     }
@@ -100,5 +99,45 @@ void TestController()
         c.Update(false, 16, false, false, s);
         CHECK(!c.HazardOn());
         CHECK(s.haz.back() == false);
+    }
+
+    // sequential taps within 300ms toggle hazard: left, then right 200ms later
+    {
+        FakeSink s;
+        TurnSignalController c;
+        c.Update(true, 16, true, false, s); // left tap opens left
+        CHECK(c.CurrentBlinker() == 1);
+        c.Update(true, 200, false, false, s); // 200ms pass
+        c.Update(true, 16, false, true, s); // right tap within window -> hazard
+        CHECK(c.HazardOn());
+        CHECK(c.CurrentBlinker() == 0);
+        CHECK(!s.haz.empty() && s.haz.back() == true);
+        CHECK(!s.ind.empty() && s.ind.back() == false); // the left blinker opened a moment ago is cancelled
+    }
+
+    // sequential taps outside the window do not combine
+    {
+        FakeSink s;
+        TurnSignalController c;
+        c.Update(true, 16, true, false, s); // left tap
+        c.Update(true, 400, false, false, s); // too late
+        c.Update(true, 16, false, true, s); // right tap -> normal switch, no hazard
+        CHECK(!c.HazardOn());
+        CHECK(c.CurrentBlinker() == 1); // still finishing the left cycle
+    }
+
+    // sequential taps toggle hazard off too
+    {
+        FakeSink s;
+        TurnSignalController c;
+        c.Update(true, 16, true, true, s); // hazard on
+        CHECK(c.HazardOn());
+        c.Update(true, 16, true, false, s); // left tap turns hazard off, opens left
+        CHECK(!c.HazardOn());
+        c.Update(true, 100, false, false, s);
+        c.Update(true, 16, false, true, s); // right tap within window -> hazard back on
+        CHECK(c.HazardOn());
+        CHECK(c.CurrentBlinker() == 0);
+        CHECK(!s.haz.empty() && s.haz.back() == true);
     }
 }

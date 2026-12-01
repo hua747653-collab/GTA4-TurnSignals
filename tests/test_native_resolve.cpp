@@ -4,6 +4,26 @@
 
 #include <cstdint>
 
+namespace
+{
+    struct FakeContext
+    {
+        void* return_value;
+        uint32_t arg_count;
+        void* args;
+        uint32_t data_count;
+        void* original_data[4];
+        float temporary_data[16];
+    };
+
+    void __cdecl FakeNative(void* context)
+    {
+        auto* ctx = reinterpret_cast<FakeContext*>(context);
+        auto* args = reinterpret_cast<uint32_t*>(ctx->args);
+        *reinterpret_cast<uint32_t*>(ctx->return_value) = args[0] + 1;
+    }
+}
+
 void TestNativeResolve()
 {
     const uint32_t hash_hazard = 0x24B42ED2; // SET_VEH_HAZARDLIGHTS
@@ -38,4 +58,22 @@ void TestNativeResolve()
     table[2 * probe_slot + 1] = reinterpret_cast<void*>(static_cast<uintptr_t>(0x3333));
     CHECK(ResolveNative(table, table_size, hash_collision) ==
           reinterpret_cast<void*>(static_cast<uintptr_t>(0x3333)));
+
+    // End to end: the production invoker resolves and calls a fake native.
+    {
+        uint32_t fake_size = 8;
+        uintptr_t fake_table[16] = {};
+        const uint32_t fake_hash = 0x00001234;
+        const uint32_t slot = fake_hash % fake_size;
+        fake_table[2 * slot] = static_cast<uintptr_t>(fake_hash);
+        fake_table[2 * slot + 1] = reinterpret_cast<uintptr_t>(&FakeNative);
+        uintptr_t* fake_table_ptr = fake_table;
+
+        NativeInit(&fake_size, &fake_table_ptr);
+
+        uint32_t result = 0;
+        const uint32_t args[1] = { 41 };
+        InvokeNative(fake_hash, &result, args, 1);
+        CHECK(result == 42);
+    }
 }
