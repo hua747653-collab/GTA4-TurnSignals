@@ -7,6 +7,7 @@ extern int g_failures;
 void TestMemory();
 void TestMinHook();
 void TestSettings();
+void TestTap();
 
 #define CHECK(cond)                                                                  \
     do                                                                               \
