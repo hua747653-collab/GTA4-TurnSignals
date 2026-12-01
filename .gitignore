@@ -2,5 +2,6 @@ build/
 *.asi
 *.log
 *.ini
+!dist/GTA4.TurnSignals.ini
 _tmp_*
 .superpowers/

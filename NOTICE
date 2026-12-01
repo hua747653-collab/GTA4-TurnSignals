@@ -1,0 +1,14 @@
+GTA4 Turn Signals
+
+This project is derived from the turnindicators module of GTAIV.EFLC.FusionFix
+(https://github.com/ThirteenAG/GTAIV.EFLC.FusionFix), commit e0590eb67f93e6558df3bac004cca348466d3025,
+Copyright (c) ThirteenAG and contributors, licensed under GPLv3.
+The manual-mode state machine, light-suppression hook, native invocation layer,
+vehicle offsets and byte patterns are ported from that module.
+
+This project as a whole is licensed under GPLv3 (see LICENSE).
+
+Bundled third-party code:
+- MinHook v1.3.4 (https://github.com/TsudaKageyu/minhook)
+  Copyright (C) 2009-2017 Tsuda Kageyu. All rights reserved.
+  Licensed under the BSD 2-Clause License. Full text: third_party/minhook/LICENSE.txt
