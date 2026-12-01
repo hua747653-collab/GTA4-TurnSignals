@@ -92,12 +92,6 @@ namespace
             if (ParseBool(value, b))
                 settings.enable_gamepad = b;
         }
-        else if (key == "debuglog")
-        {
-            bool b = false;
-            if (ParseBool(value, b))
-                settings.debug_log = b;
-        }
     }
 }
 

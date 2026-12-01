@@ -174,7 +174,7 @@ ini 缺失或解析失败 → 全部默认值 + 日志，不崩溃。手柄读 X
 ## 6. 构建环境
 
 - MinGW-w64 i686（win32/posix 线程均可），GCC 16.2，C++20；静态链接 `-static -static-libgcc -static-libstdc++`；产出 32 位 DLL 改后缀 `.asi`。
-- 已就绪：`E:\Tools\mingw32`（WinLibs i686-ucrt-posix-dwarf，GCC 16.2.0，sha256 校验通过）。
+- 开发机使用 MinGW-w64 i686（GCC 16.2.0，Windows 版）；构建脚本通过 `MINGW_BIN` 或 PATH 定位工具链，见 README。
 - 工程：CMake 或 Makefile + `build.bat`，不依赖第三方库（safetyhook/injector 的等价功能手写；native 调用层手写）。
 - 注：手写 inline hook 需要自己处理 trampoline（复制 ≥5 字节完整指令、修正 rel32/rel8、恢复执行）。实现阶段优先用最简单的实现，保证正确性。
 
@@ -205,7 +205,7 @@ ini 缺失或解析失败 → 全部默认值 + 日志，不崩溃。手柄读 X
 
 ## 9. 交付物
 
-- 源码仓库 `E:\Claude code Work Space\GTA4-TurnSignals\`（git 初始化）
+- 源码仓库（git 初始化）
 - 构建产物 `GTA4.TurnSignals.asi` + `GTA4.TurnSignals.ini`
 - README（安装、配置、回滚、排障）
 - LICENSE（GPLv3）+ NOTICE（来源声明）

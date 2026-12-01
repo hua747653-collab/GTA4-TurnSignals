@@ -9,7 +9,6 @@ struct Settings
     int blink_interval_ms = 400;
     int tap_threshold_ms = 300;
     bool enable_gamepad = true;
-    bool debug_log = false;
 };
 
 // Parses an ini-like text (sections [Keys] / [Behavior]); unknown keys are
