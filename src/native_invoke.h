@@ -10,6 +10,10 @@ void* ResolveNative(void** table, uint32_t table_size, uint32_t hash);
 // patterns for ms_dwNativeTableSize / ms_pNatives have been resolved.
 void NativeInit(uint32_t* table_size_ptr, uintptr_t** natives_ptr);
 
+// The game's own native lookup function (stdcall, hash -> handler). Preferred
+// over table indexing when found; pass nullptr to disable.
+void NativeSetLookup(void* lookup_function);
+
 // Calls a game native by hash. Args are raw 32-bit values in call order
 // (ints, handles, bools as 0/1, floats bit-cast). Result (if any) is a
 // 32-bit value written to *result.

@@ -134,6 +134,8 @@ FusionFix 的 `CGameProcessHook` 在 `CTimer::ms_bUserPause && CTimer::ms_bScrip
 
 移植 `natives.ixx` 的 `NativeContext` + `GetNativeHandler(hash)`（先读 size、再读表指针、再复核 size，防表重建竞态）+ `Invoke<Index, Hash, R, Args...>`。
 
+实现顺序上**优先调用游戏自带的查询函数**：pattern `56 8B 35 ? ? ? ? 85 F6 75 06` 的第二个匹配即 `GetNativeAddress(hash)`（stdcall），与 FusionFix 一致；手写哈希表遍历仅作兜底。2026-12-01 实机验证：CE 1.2.0.59 的 native 表布局与手写遍历不一致（按 hash%size 落槽找不到对应 hash），走游戏函数后正常。
+
 需要的 native（索引 / hash）：
 
 | 用途 | 索引 | Hash |

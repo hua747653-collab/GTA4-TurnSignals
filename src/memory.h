@@ -8,6 +8,10 @@
 // pattern (including half-byte wildcards like '6?') or when not found.
 const uint8_t* ScanPattern(const uint8_t* base, size_t size, const char* pattern);
 
+// Same, but returns the occurrence_index-th match (0 = first).
+const uint8_t* ScanPatternNth(const uint8_t* base, size_t size, const char* pattern,
+                              int occurrence_index);
+
 // MinHook lifecycle: call once, HookCreateAndEnable per target, HookUninit
 // before unload.
 bool HookInit();

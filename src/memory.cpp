@@ -89,6 +89,37 @@ const uint8_t* ScanPattern(const uint8_t* base, size_t size, const char* pattern
     return nullptr;
 }
 
+const uint8_t* ScanPatternNth(const uint8_t* base, size_t size, const char* pattern,
+                              int occurrence_index)
+{
+    if (occurrence_index < 0)
+        return nullptr;
+
+    std::vector<Token> tokens;
+    if (!ParsePattern(pattern, tokens))
+        return nullptr;
+    if (base == nullptr || size < tokens.size())
+        return nullptr;
+
+    const size_t count = tokens.size();
+    int seen = 0;
+    for (size_t offset = 0; offset + count <= size; ++offset)
+    {
+        bool matched = true;
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (!tokens[i].wildcard && base[offset + i] != tokens[i].value)
+            {
+                matched = false;
+                break;
+            }
+        }
+        if (matched && seen++ == occurrence_index)
+            return base + offset;
+    }
+    return nullptr;
+}
+
 bool HookInit()
 {
     return MH_Initialize() == MH_OK;

@@ -1,5 +1,7 @@
 #include "native_invoke.h"
 
+#include "log.h"
+
 #include <cstddef>
 #include <cstring>
 
@@ -7,6 +9,8 @@ namespace
 {
     uint32_t* g_tableSize = nullptr;
     uintptr_t** g_natives = nullptr;
+    using NativeLookup = void* (__stdcall*)(uint32_t);
+    NativeLookup g_lookup = nullptr;
 
     using NativeHandler = void (*)(void*);
 
@@ -26,6 +30,9 @@ namespace
 
     NativeHandler GetNativeHandler(uint32_t hash)
     {
+        if (g_lookup != nullptr)
+            return reinterpret_cast<NativeHandler>(g_lookup(hash));
+
         if (g_tableSize == nullptr || g_natives == nullptr)
             return nullptr;
 
@@ -92,6 +99,11 @@ void NativeInit(uint32_t* table_size_ptr, uintptr_t** natives_ptr)
     g_natives = natives_ptr;
 }
 
+void NativeSetLookup(void* lookup_function)
+{
+    g_lookup = reinterpret_cast<NativeLookup>(lookup_function);
+}
+
 void InvokeNative(uint32_t hash, void* result, const uint32_t* args, int argc)
 {
     if (argc < 0 || argc > 16)
@@ -99,7 +111,19 @@ void InvokeNative(uint32_t hash, void* result, const uint32_t* args, int argc)
 
     NativeHandler handler = GetNativeHandler(hash);
     if (handler == nullptr)
+    {
+        static uint32_t reported[32] = {};
+        static int reported_count = 0;
+        bool seen = false;
+        for (int i = 0; i < reported_count; ++i)
+            seen = seen || reported[i] == hash;
+        if (!seen && reported_count < 32)
+        {
+            reported[reported_count++] = hash;
+            Log("native handler missing for hash %08X", hash);
+        }
         return;
+    }
 
     NativeContext context{};
     context.args = context.stack;

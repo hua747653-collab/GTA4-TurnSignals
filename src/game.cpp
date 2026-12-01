@@ -30,6 +30,9 @@ namespace
         "8B 35 ? ? ? ? 85 F6 75 06 33 C0 5E C2 04 00 53 57 8B 7C 24 10";
     constexpr const char* kNativeTablePattern =
         "8B 1D ? ? ? ? 8B CF 8B 04 D3 3B C7 74 19 8D 64 24 00 85 C0";
+    // The game's own hash -> handler lookup function (FusionFix takes the
+    // second match of this pattern).
+    constexpr const char* kNativeLookupPattern = "56 8B 35 ? ? ? ? 85 F6 75 06";
     constexpr const char* kFindPlayerVehiclePattern =
         "8B 44 24 04 85 C0 75 15 A1 ? ? ? ? 83 F8 FF 75 04 33 C0 EB 07";
     constexpr const char* kFindPlayerPedPattern = "8B 44 24 04 85 C0 75 18 A1";
@@ -189,8 +192,8 @@ namespace
                 const uint32_t player_index = N_ConvertToPlayerIndex(player_id);
                 uint32_t ped = 0;
                 uint32_t car = 0;
-                if (N_GetPlayerChar(player_index, &ped) && N_GetCarCharIsUsing(ped, &car) &&
-                    car != 0)
+                if (N_GetPlayerChar(player_index, &ped) &&
+                    N_GetCarCharIsUsing(ped, &car) && car != 0)
                 {
                     vehicle_handle = car;
                     driving = true;
@@ -341,6 +344,7 @@ namespace
         const uint8_t* native_table = nullptr;
         const uint8_t* find_player_vehicle = nullptr;
         const uint8_t* find_player_ped = nullptr;
+        const uint8_t* native_lookup = nullptr;
 
         for (int attempt = 0; attempt < 20; ++attempt)
         {
@@ -352,6 +356,7 @@ namespace
 
             const char* ped_patterns[] = { kFindPlayerPedPattern, kFindPlayerPedPatternAlt };
             find_player_ped = FindFirstPattern(base, size, ped_patterns, 2);
+            native_lookup = ScanPatternNth(base, size, kNativeLookupPattern, 1);
 
             if (light_function != nullptr && game_process_call != nullptr &&
                 native_table_size != nullptr && native_table != nullptr &&
@@ -381,6 +386,19 @@ namespace
         const uint32_t natives_address = *reinterpret_cast<const uint32_t*>(native_table + 2);
         NativeInit(reinterpret_cast<uint32_t*>(table_size_address),
                    reinterpret_cast<uintptr_t**>(natives_address));
+        Log("native table: sizeAddr=%08X size=%u nativesAddr=%08X table=%p", table_size_address,
+            *reinterpret_cast<const uint32_t*>(table_size_address), natives_address,
+            *reinterpret_cast<void* const*>(natives_address));
+
+        if (native_lookup != nullptr)
+        {
+            NativeSetLookup(const_cast<uint8_t*>(native_lookup));
+            Log("native lookup function at %p", native_lookup);
+        }
+        else
+        {
+            Log("native lookup function not found; falling back to table lookup");
+        }
 
         g_findPlayerVehicle = reinterpret_cast<PlayerFn>(const_cast<uint8_t*>(find_player_vehicle));
         g_findPlayerPed = reinterpret_cast<PlayerFn>(const_cast<uint8_t*>(find_player_ped));
