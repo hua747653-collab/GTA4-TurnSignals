@@ -8,6 +8,7 @@ void TestMemory();
 void TestMinHook();
 void TestSettings();
 void TestTap();
+void TestController();
 
 #define CHECK(cond)                                                                  \
     do                                                                               \
