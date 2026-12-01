@@ -16,7 +16,8 @@ Standalone ASI plugin for GTA IV Complete Edition 1.2.0.59: manual left/right tu
 ## 支持环境 / Requirements
 
 - **仅支持 GTA IV: The Complete Edition 1.2.0.59**（Steam app 12210）。旧版 1.0.7.0 / 1.0.8.0 和 1.1.x **不支持**（内存特征不同）。
-- Windows 10 / 11（Complete Edition 本身的系统要求；插件使用系统 UCRT 运行库）。
+- Windows 10 / 11（Complete Edition 本身的系统要求；插件只依赖系统自带的 UCRT / USER32 / KERNEL32，无需装运行库）。
+- Steam 或 Rockstar Launcher 的 CE 版本均可。
 - 32 位游戏进程；需要 ASI 加载器。游戏目录里已有 Ultimate ASI Loader（`dinput8.dll`）或 FusionFix 即可。
 - 插件失效时会静默退出，不影响游戏本体。
 
