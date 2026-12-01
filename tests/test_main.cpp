@@ -6,6 +6,7 @@ int main()
 {
     TestMemory();
     TestMinHook();
+    TestSettings();
 
     std::printf("%d failure(s)\n", g_failures);
     return g_failures ? 1 : 0;

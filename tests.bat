@@ -25,7 +25,9 @@ for %%f in (hde32.c hde64.c) do (
   "%ROOT%tests\test_main.cpp" ^
   "%ROOT%tests\test_memory.cpp" ^
   "%ROOT%tests\test_minhook.cpp" ^
+  "%ROOT%tests\test_settings.cpp" ^
   "%ROOT%src\memory.cpp" ^
+  "%ROOT%src\settings.cpp" ^
   "%ROOT%build\mh\buffer.o" "%ROOT%build\mh\hook.o" "%ROOT%build\mh\trampoline.o" ^
   "%ROOT%build\mh\hde32.o" "%ROOT%build\mh\hde64.o" ^
   -o "%ROOT%build\tests.exe"
