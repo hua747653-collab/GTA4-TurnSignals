@@ -9,6 +9,7 @@ void TestMinHook();
 void TestSettings();
 void TestTap();
 void TestController();
+void TestNativeResolve();
 
 #define CHECK(cond)                                                                  \
     do                                                                               \

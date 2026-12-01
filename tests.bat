@@ -28,7 +28,9 @@ for %%f in (hde32.c hde64.c) do (
   "%ROOT%tests\test_settings.cpp" ^
   "%ROOT%tests\test_tap.cpp" ^
   "%ROOT%tests\test_controller.cpp" ^
+  "%ROOT%tests\test_native_resolve.cpp" ^
   "%ROOT%src\controller.cpp" ^
+  "%ROOT%src\native_invoke.cpp" ^
   "%ROOT%src\memory.cpp" ^
   "%ROOT%src\settings.cpp" ^
   "%ROOT%src\tap_detector.cpp" ^
