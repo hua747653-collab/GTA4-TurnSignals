@@ -23,7 +23,9 @@ for %%f in (hde32.c hde64.c) do (
   -static -static-libgcc -static-libstdc++ ^
   -I "%ROOT%src" -I "%ROOT%third_party\minhook\include" ^
   -o "%ROOT%build\GTA4.TurnSignals.asi" ^
-  "%ROOT%src\dllmain.cpp" "%ROOT%src\log.cpp" "%ROOT%src\memory.cpp" "%ROOT%src\settings.cpp" ^
+  "%ROOT%src\dllmain.cpp" "%ROOT%src\log.cpp" "%ROOT%src\memory.cpp" ^
+  "%ROOT%src\settings.cpp" "%ROOT%src\tap_detector.cpp" "%ROOT%src\controller.cpp" ^
+  "%ROOT%src\native_invoke.cpp" "%ROOT%src\input.cpp" "%ROOT%src\game.cpp" ^
   "%ROOT%build\mh\buffer.o" "%ROOT%build\mh\hook.o" "%ROOT%build\mh\trampoline.o" ^
   "%ROOT%build\mh\hde32.o" "%ROOT%build\mh\hde64.o"
 if errorlevel 1 exit /b 1
