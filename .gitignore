@@ -1,0 +1,6 @@
+build/
+*.asi
+*.log
+*.ini
+_tmp_*
+.superpowers/
